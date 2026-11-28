@@ -138,6 +138,8 @@ psql -d vuln_tracker -f sql/schema.sql
 psql -d vuln_tracker -f sql/seed.sql
 ```
 
+`sql/seed.sql` looks up each fictional asset by name rather than assuming starting IDs and skips records that already exist, so rerunning it will not duplicate seed rows or overwrite existing remediation updates.
+
 *(If your PostgreSQL setup requires a specific user, pass `-U <your_user>` to `createdb` and `psql`.)*
 
 ### 5. Run the Application Locally
@@ -185,5 +187,3 @@ curl -X PATCH http://127.0.0.1:5000/vulnerabilities/1 \
 # 8. Delete a vulnerability by ID
 curl -X DELETE http://127.0.0.1:5000/vulnerabilities/1
 ```
-
-

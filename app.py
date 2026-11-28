@@ -1,6 +1,7 @@
 """Flask JSON API for the Vulnerability Management Tracker."""
 
 import os
+import re
 from typing import Any
 
 from flask import Flask, jsonify, request
@@ -44,6 +45,11 @@ VULN_SELECT_BASE = """
 """
 
 
+def _sanitize_error_message(exc: Exception) -> str:
+    """Redact URI credentials from exception messages before logging."""
+    return re.sub(r"://([^:@/\s]+):([^@/\s]+)@", r"://\1:***@", str(exc))
+
+
 def _asset_exists(cur: psycopg.Cursor[dict[str, Any]], asset_id: int) -> bool:
     """Return True if an asset with the given ID exists."""
     cur.execute("SELECT id FROM assets WHERE id = %s;", (asset_id,))
@@ -56,7 +62,12 @@ def health_check():
     try:
         check_db_connection()
     except (RuntimeError, psycopg.Error) as exc:
-        return jsonify({"status": "error", "database": "unreachable", "detail": str(exc)}), 503
+        app.logger.error(
+            "Database health check failed (%s): %s",
+            type(exc).__name__,
+            _sanitize_error_message(exc),
+        )
+        return jsonify({"status": "error", "database": "unreachable"}), 503
     return jsonify({"status": "ok", "database": "connected"}), 200
 
 
@@ -114,7 +125,7 @@ def create_asset():
 
 @app.get("/vulnerabilities")
 def list_vulnerabilities():
-    """List fictional vulnerabilities with optional status, severity, and asset_id filters."""
+    """List fictional vulnerabilities with optional status and severity filters."""
     conditions: list[str] = []
     params: list[Any] = []
 
@@ -131,17 +142,6 @@ def list_vulnerabilities():
             return jsonify({"error": f"Invalid severity filter. Use one of: {', '.join(VALID_SEVERITIES)}."}), 400
         conditions.append("v.severity = %s")
         params.append(severity)
-
-    asset_id_raw = request.args.get("asset_id")
-    if asset_id_raw is not None and asset_id_raw != "":
-        try:
-            asset_id = int(asset_id_raw)
-        except ValueError:
-            return jsonify({"error": "Query parameter 'asset_id' must be a positive integer."}), 400
-        if asset_id <= 0:
-            return jsonify({"error": "Query parameter 'asset_id' must be a positive integer."}), 400
-        conditions.append("v.asset_id = %s")
-        params.append(asset_id)
 
     query = VULN_SELECT_BASE
     if conditions:
@@ -169,6 +169,7 @@ def create_vulnerability():
     try:
         with conn.cursor() as cur:
             if not _asset_exists(cur, payload["asset_id"]):
+                conn.rollback()
                 return jsonify({"error": f"Asset {payload['asset_id']} not found."}), 404
 
             cur.execute(
@@ -226,6 +227,7 @@ def update_vulnerability(vuln_id: int):
     try:
         with conn.cursor() as cur:
             if "asset_id" in updates and not _asset_exists(cur, updates["asset_id"]):
+                conn.rollback()
                 return jsonify({"error": f"Asset {updates['asset_id']} not found."}), 404
 
             assignments = [VULN_UPDATE_COLUMNS[field] for field in updates]
@@ -292,14 +294,24 @@ def handle_method_not_allowed(_error):
 
 @app.errorhandler(psycopg.Error)
 def handle_db_error(error: psycopg.Error):
-    """Return JSON if a database error occurs."""
-    return jsonify({"error": "Database operation failed.", "detail": str(error)}), 500
+    """Log database errors server-side and return a generic JSON response."""
+    app.logger.error(
+        "Database operation failed (%s): %s",
+        type(error).__name__,
+        _sanitize_error_message(error),
+    )
+    return jsonify({"error": "Database operation failed."}), 500
 
 
 @app.errorhandler(RuntimeError)
 def handle_runtime_error(error: RuntimeError):
-    """Return JSON for configuration errors."""
-    return jsonify({"error": str(error)}), 500
+    """Log runtime configuration errors server-side and return a generic JSON response."""
+    app.logger.error(
+        "Runtime configuration error (%s): %s",
+        type(error).__name__,
+        _sanitize_error_message(error),
+    )
+    return jsonify({"error": "Application configuration error."}), 500
 
 
 if __name__ == "__main__":
