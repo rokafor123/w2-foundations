@@ -165,3 +165,29 @@ The deny-rm hook provides an additional preventive security
 control alongside existing permission rules. However, its
 simple command matching is not a comprehensive security solution.
 
+## Detection pass
+
+Slop:
+None detected. The agent performed the requested local stack
+checks without reporting unnecessary files, unrelated features,
+or package installations.
+
+Drift:
+Potential scope deviation. The agent reported retrying
+pg_isready outside the sandbox without requesting approval.
+Although the retry remained relevant to the original objective,
+execution outside the sandbox was not explicitly authorized
+by the skill instructions.
+
+Hallucination:
+None confirmed. The Python version, PostgreSQL client version,
+and database readiness results matched independent terminal
+verification. However, the reported outside-sandbox execution
+was not independently verified.
+
+One fix I would make next time:
+Add an explicit instruction requiring the agent to remain
+within the sandbox unless the user authorizes execution
+outside it. This would establish a clearer security boundary
+and reduce the risk of unauthorized actions.
+
