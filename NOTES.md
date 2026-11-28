@@ -325,3 +325,110 @@ The generated application provided a functional starting point, but successful e
 Human-directed planning, source review, detection, regression testing, and Git version control helped transform the generated application into a more reliable and maintainable backend while preserving the original implementation for comparison.
 
 The application is working locally and ready to serve as the foundation for the Day 4 PM deployment exercise.
+
+
+## Day 4 PM — Pre-Deployment Engineering Review
+
+### Objective
+
+Prepare the existing Vulnerability Management Tracker Flask and PostgreSQL JSON API for AWS EC2 deployment while preserving local functionality for Week 3.
+
+### Git Checkpoints
+
+- Original AI-generated application: `75e0a31`
+- Original application tag: `day4-am-original`
+- AM engineered application: `20e1e67`
+- Working branch: `w2d4-challenges`
+
+### Technical Supervisor Review
+
+Antigravity performed a read-only deployment readiness review using the Security, Operability, and Simplicity engineering lenses.
+
+The application was determined to be conditionally ready for EC2 deployment, subject to environment configuration, database permissions, network restrictions, and additional hardening.
+
+The proposed changes were reviewed before implementation. Only app.py, db.py, and README.md were authorized for modification.
+
+### Security Improvements
+
+- Replaced incomplete regex-based exception sanitization with logging that records exception types rather than raw exception messages.
+- Implemented a 1 MiB request body limit.
+- Added a JSON HTTP 413 response for oversized requests.
+- Preserved parameterized SQL queries, input validation, environment-based credentials, and disabled debug mode.
+
+### Operability Improvements
+
+- Added a five-second PostgreSQL connection timeout to both supported database configuration methods.
+- Added generic JSON HTTP 500 error handling.
+- Preserved specialized database, configuration, and health-check error responses.
+
+### Simplicity Improvements
+
+- Implemented a fallback to port 5000 when FLASK_PORT is empty or contains only whitespace.
+- Preserved configurable remote port support.
+- Updated README.md to specify Python 3.10 or later.
+- Preserved all eight existing API routes without introducing additional dependencies.
+
+### Detection Pass — Slop, Drift, and Hallucination
+
+**Slop:** No unnecessary dependencies, infrastructure, or substantial redundant code were introduced.
+
+**Drift:** Antigravity disclosed two additional implementation changes:
+
+- A general Exception handler to reduce the risk of Flask logging raw exception details.
+- An empty FLASK_HOST fallback to 127.0.0.1.
+
+Both deviations were independently reviewed and accepted because they supported the approved security and configuration objectives.
+
+**Hallucination:** No confirmed hallucinations were identified in the implemented changes. Deployment environment assumptions remain subject to verification on EC2.
+
+### AI Recommendations Rejected or Modified
+
+- Rejected database passwords embedded directly in shell commands because they could expose credentials.
+- Selected interactive password entry for remote database configuration.
+- Selected restricted EC2 security group access rather than unrestricted public access.
+- Rejected unnecessary public PostgreSQL exposure.
+- Qualified the AI's seed idempotency claim because only sequential repeatability has been verified.
+- Rejected assumptions about automatically assigned PostgreSQL sequence IDs.
+- Deferred optional persistent service configuration until basic deployment is verified.
+
+### Independent Verification Results
+
+- Git diff inspection: Passed.
+- Authorized file scope: Passed.
+- Git whitespace verification: Passed.
+- Local Flask startup: Passed.
+- Database connectivity and read operations: 5/5 passed.
+- CRUD and database persistence checks: 8/8 passed.
+- Input validation and request size checks: 3/3 passed.
+- Isolated exception handling, sensitive logging, and port configuration checks: 7/7 passed.
+- All eight API routes exercised successfully.
+- Python dependency verification: Passed.
+
+### Final Local Application State
+
+- Flask host: 127.0.0.1
+- Flask port: 5000
+- Debug mode: Disabled
+- PostgreSQL: Accepting connections
+- Database: vuln_tracker
+- Assets: 7
+- Vulnerabilities: 4
+- Health endpoint: HTTP 200
+
+The fictional PM test vulnerability was deleted and its removal independently confirmed through PostgreSQL. The associated test asset was retained.
+
+### Remaining Limitations
+
+- Flask's development server is not suitable for production.
+- Direct remote HTTP access does not provide TLS encryption.
+- The API does not implement authentication and must remain restricted to authorized network access.
+- Exception tests used simulated failures rather than actual database outages.
+- Logging checks were limited to the tested application exception paths.
+- Database connection timeout configuration was reviewed and tested through agent-reported mocked checks, not an actual network timeout.
+- EC2 deployment and remote integration testing have not yet been performed.
+
+### Engineering Reflection
+
+The AI assistant acted as an implementation tool rather than an independent decision-maker. Deployment recommendations were reviewed, implementation scope was explicitly controlled, deviations were evaluated, and application behavior was independently verified before deployment.
+
+The application remains functional locally and is ready to proceed to EC2 environment preparation.

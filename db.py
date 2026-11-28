@@ -12,11 +12,18 @@ from psycopg.rows import dict_row
 load_dotenv()
 
 
+CONNECT_TIMEOUT_SECONDS = 5
+
+
 def get_db_connection() -> psycopg.Connection[dict[str, Any]]:
     """Open and return a PostgreSQL connection configured via environment variables."""
     database_url = os.environ.get("DATABASE_URL")
     if database_url:
-        return psycopg.connect(database_url, row_factory=dict_row)
+        return psycopg.connect(
+            database_url,
+            connect_timeout=CONNECT_TIMEOUT_SECONDS,
+            row_factory=dict_row,
+        )
 
     dbname = os.environ.get("PGDATABASE")
     user = os.environ.get("PGUSER")
@@ -31,6 +38,7 @@ def get_db_connection() -> psycopg.Connection[dict[str, Any]]:
         "port": os.environ.get("PGPORT", "5432"),
         "dbname": dbname,
         "user": user,
+        "connect_timeout": CONNECT_TIMEOUT_SECONDS,
         "row_factory": dict_row,
     }
     password = os.environ.get("PGPASSWORD")

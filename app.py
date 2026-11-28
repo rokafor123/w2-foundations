@@ -1,11 +1,11 @@
 """Flask JSON API for the Vulnerability Management Tracker."""
 
 import os
-import re
 from typing import Any
 
 from flask import Flask, jsonify, request
 import psycopg
+from werkzeug.exceptions import HTTPException
 
 from db import check_db_connection, get_db_connection, serialize_row
 from validation import (
@@ -17,6 +17,7 @@ from validation import (
 )
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 1 * 1024 * 1024  # 1 MB request payload limit
 
 # Hardcoded allowlist mapping validated field names to SQL column assignments.
 VULN_UPDATE_COLUMNS = {
@@ -45,11 +46,6 @@ VULN_SELECT_BASE = """
 """
 
 
-def _sanitize_error_message(exc: Exception) -> str:
-    """Redact URI credentials from exception messages before logging."""
-    return re.sub(r"://([^:@/\s]+):([^@/\s]+)@", r"://\1:***@", str(exc))
-
-
 def _asset_exists(cur: psycopg.Cursor[dict[str, Any]], asset_id: int) -> bool:
     """Return True if an asset with the given ID exists."""
     cur.execute("SELECT id FROM assets WHERE id = %s;", (asset_id,))
@@ -63,9 +59,8 @@ def health_check():
         check_db_connection()
     except (RuntimeError, psycopg.Error) as exc:
         app.logger.error(
-            "Database health check failed (%s): %s",
+            "Database health check failed (%s).",
             type(exc).__name__,
-            _sanitize_error_message(exc),
         )
         return jsonify({"status": "error", "database": "unreachable"}), 503
     return jsonify({"status": "ok", "database": "connected"}), 200
@@ -292,13 +287,18 @@ def handle_method_not_allowed(_error):
     return jsonify({"error": "Method not allowed."}), 405
 
 
+@app.errorhandler(413)
+def handle_request_entity_too_large(_error):
+    """Return JSON when request payload exceeds MAX_CONTENT_LENGTH."""
+    return jsonify({"error": "Request payload too large."}), 413
+
+
 @app.errorhandler(psycopg.Error)
 def handle_db_error(error: psycopg.Error):
     """Log database errors server-side and return a generic JSON response."""
     app.logger.error(
-        "Database operation failed (%s): %s",
+        "Database operation failed (%s).",
         type(error).__name__,
-        _sanitize_error_message(error),
     )
     return jsonify({"error": "Database operation failed."}), 500
 
@@ -307,15 +307,44 @@ def handle_db_error(error: psycopg.Error):
 def handle_runtime_error(error: RuntimeError):
     """Log runtime configuration errors server-side and return a generic JSON response."""
     app.logger.error(
-        "Runtime configuration error (%s): %s",
+        "Runtime configuration error (%s).",
         type(error).__name__,
-        _sanitize_error_message(error),
     )
     return jsonify({"error": "Application configuration error."}), 500
 
 
+def _handle_unexpected_error(error: Exception):
+    """Log unexpected error types safely without raw messages and return HTTP 500 JSON."""
+    root_error = getattr(error, "original_exception", None) or error
+    app.logger.error(
+        "Unhandled internal server error (%s).",
+        type(root_error).__name__,
+    )
+    return jsonify({"error": "Internal server error."}), 500
+
+
+@app.errorhandler(500)
+def handle_internal_server_error(error):
+    """Return generic JSON for HTTP 500 errors."""
+    return _handle_unexpected_error(error)
+
+
+@app.errorhandler(Exception)
+def handle_unhandled_exception(error: Exception):
+    """Catch unhandled exceptions safely without exposing raw error messages."""
+    if isinstance(error, HTTPException):
+        return error
+    return _handle_unexpected_error(error)
+
+
+def _get_flask_port() -> int:
+    """Return configured Flask port, falling back to 5000 when unset or empty."""
+    raw_port = os.environ.get("FLASK_PORT", "").strip()
+    return int(raw_port or "5000")
+
+
 if __name__ == "__main__":
-    host = os.environ.get("FLASK_HOST", "127.0.0.1")
-    port = int(os.environ.get("FLASK_PORT", "5000"))
+    host = os.environ.get("FLASK_HOST") or "127.0.0.1"
+    port = _get_flask_port()
     debug = os.environ.get("FLASK_DEBUG", "false").lower() == "true"
     app.run(host=host, port=port, debug=debug)

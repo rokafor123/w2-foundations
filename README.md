@@ -105,7 +105,7 @@ A beginner-friendly local Flask and PostgreSQL JSON API for recording, retrievin
 
 ### 1. Prerequisites
 
-- Python 3 (`python3 --version`)
+- Python 3.10 or later (`python3 --version`)
 - PostgreSQL client and local PostgreSQL server running (`psql --version`, `pg_isready`)
 
 ### 2. Virtual Environment and Dependencies
