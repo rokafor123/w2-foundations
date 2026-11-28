@@ -3,7 +3,7 @@
 import os
 from typing import Any
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, render_template, request
 import psycopg
 from werkzeug.exceptions import HTTPException
 
@@ -50,6 +50,12 @@ def _asset_exists(cur: psycopg.Cursor[dict[str, Any]], asset_id: int) -> bool:
     """Return True if an asset with the given ID exists."""
     cur.execute("SELECT id FROM assets WHERE id = %s;", (asset_id,))
     return cur.fetchone() is not None
+
+
+@app.get("/")
+def index():
+    """Serve the Vulnerability Management Tracker dashboard."""
+    return render_template("index.html")
 
 
 @app.get("/health")

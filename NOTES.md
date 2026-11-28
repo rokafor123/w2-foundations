@@ -432,3 +432,102 @@ The fictional PM test vulnerability was deleted and its removal independently co
 The AI assistant acted as an implementation tool rather than an independent decision-maker. Deployment recommendations were reviewed, implementation scope was explicitly controlled, deviations were evaluated, and application behavior was independently verified before deployment.
 
 The application remains functional locally and is ready to proceed to EC2 environment preparation.
+
+
+## Week 2 Day 4 — Frontend Engineering and Remote Deployment
+
+### Implementation
+
+Used Antigravity to generate a frontend for the existing Vulnerability Management Tracker using HTML, CSS and vanilla JavaScript.
+
+Created:
+- `templates/index.html`
+- `static/style.css`
+- `static/app.js`
+
+Modified:
+- `app.py`
+- `README.md`
+
+Preserved all eight original API endpoints, database schema, backend validation and existing security controls.
+
+### Engineering Review
+
+**Security**
+- Used `textContent` and `createElement()` to safely render database records.
+- Preserved server-side input validation and parameterized SQL queries.
+- Implemented HTTP Basic Authentication through ngrok.
+- Stored ngrok authentication configuration outside the Git repository.
+- Added confirmation before vulnerability deletion.
+
+**Operability**
+- Implemented a database health indicator.
+- Added success and error notifications.
+- Implemented dashboard refreshes following database modifications.
+- Verified record persistence after browser refresh.
+- Established remote HTTPS connectivity through ngrok.
+
+**Simplicity**
+- Used HTML, CSS and vanilla JavaScript without introducing frontend frameworks.
+- Reused the existing Flask API and PostgreSQL database.
+- Implemented a reusable JavaScript API request function.
+- Used relative API endpoints to support local and remote access.
+
+### Independent Verification
+
+The following manual tests passed:
+
+- Local Flask health check: HTTP 200.
+- Authenticated remote health check: HTTP 200.
+- Unauthenticated dashboard access: HTTP 401.
+- Dashboard rendering and database connectivity.
+- Severity and status filtering.
+- Vulnerability creation and persistence.
+- Vulnerability editing and persistence.
+- Vulnerability deletion and persistence.
+- Asset registration.
+- Preliminary frontend security checks.
+- Targeted JavaScript source code review.
+- Git diff whitespace checks.
+
+The temporary vulnerability was deleted after testing. The fictional Training-Web-Server asset was retained because asset deletion is not supported by the existing API.
+
+### Deployment Troubleshooting
+
+The initial ngrok tunnel returned HTTP 403 with an Apple AirTunes server header.
+
+The local Flask health endpoint returned HTTP 200 with a Werkzeug server header, indicating that Flask and PostgreSQL were operational.
+
+The issue was resolved by explicitly configuring ngrok to forward requests to `127.0.0.1:5000`.
+
+Subsequent authenticated remote requests returned HTTP 200.
+
+### AI Output Review and Potential Improvements
+
+The generated frontend was reviewed for unsafe DOM manipulation, hardcoded URLs, API communication, input handling and error handling.
+
+Potential improvements identified:
+
+- Add explicit client-side API request timeouts.
+- Prevent overlapping filter requests from displaying stale results.
+- Distinguish successful database modifications from subsequent dashboard refresh failures.
+- Simplify frontend code where practical.
+- Improve table responsiveness on smaller screens.
+
+These improvements were deferred to preserve the verified working application.
+
+### Deployment Decision
+
+Due to time constraints, ngrok was selected as a temporary alternative to AWS EC2. The instructor approved this approach for the current assignment.
+
+AWS EC2 deployment remains a future coursework requirement. No AWS resources were provisioned during this deployment.
+
+The application is intended for educational demonstrations using fictional data and is not production-ready.
+
+### Lessons Learned
+
+- AI-generated code must be independently reviewed and tested.
+- Successful syntax checks do not guarantee successful application integration.
+- HTTP response headers can help identify the actual source of connectivity problems.
+- Security controls must be verified through both authenticated and unauthenticated requests.
+- A working application should include reproducible documentation and transparent limitations.

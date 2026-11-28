@@ -95,7 +95,10 @@ A beginner-friendly local Flask and PostgreSQL JSON API for recording, retrievin
 
 ### Application Files
 
-- `app.py`: Flask application and JSON API routes (`GET /health`, `GET/POST /assets`, `GET/POST /vulnerabilities`, `GET/PATCH/DELETE /vulnerabilities/<id>`).
+- `app.py`: Flask application, dashboard route (`GET /`), and JSON API routes (`GET /health`, `GET/POST /assets`, `GET/POST /vulnerabilities`, `GET/PATCH/DELETE /vulnerabilities/<id>`).
+- `templates/index.html`: Dashboard HTML template served at `GET /`.
+- `static/style.css`: Dark navy dashboard styles and responsive layout.
+- `static/app.js`: Vanilla JavaScript Fetch client for live inventory, vulnerability CRUD, filtering, and health checks.
 - `db.py`: Environment-based PostgreSQL connection helper and row serialization.
 - `validation.py`: Input validation for asset and vulnerability payloads.
 - `sql/schema.sql`: Relational schema for `assets` and `vulnerabilities` tables.
@@ -150,7 +153,15 @@ With your virtual environment activated and `.env` configured, start the Flask s
 python3 app.py
 ```
 
-### 6. Test the API Endpoints
+### 6. Access the Web Dashboard
+
+Once the server is running, open the dashboard in your browser:
+
+- Local URL: `http://127.0.0.1:5000/`
+
+The dashboard connects directly to the Flask JSON API to display live database health, summary metrics, asset registration/inventory, and vulnerability filtering, creation, editing, and deletion.
+
+### 7. Test the API Endpoints
 
 Valid `severity` values: `low`, `medium`, `high`, `critical`.
 Valid `status` values: `open`, `in_progress`, `remediated`, `accepted_risk`.
@@ -187,3 +198,52 @@ curl -X PATCH http://127.0.0.1:5000/vulnerabilities/1 \
 # 8. Delete a vulnerability by ID
 curl -X DELETE http://127.0.0.1:5000/vulnerabilities/1
 ```
+
+## Temporary Remote Deployment — Ngrok
+
+For Week 2 Day 4, the instructor approved ngrok as a temporary alternative to AWS EC2 deployment. AWS EC2 deployment remains a future course requirement.
+
+### Deployment Architecture
+
+Browser → Ngrok HTTPS Tunnel → Flask Application → PostgreSQL Database
+
+### Deployment Steps
+
+1. Start the local PostgreSQL database.
+2. Activate the Python virtual environment.
+3. Start the Flask application using `python3 app.py`.
+4. Verify local connectivity at `http://127.0.0.1:5000/health`.
+5. Install and authenticate ngrok.
+6. Configure HTTP Basic Authentication using a private ngrok traffic policy file stored outside the repository.
+7. Start the authenticated HTTPS tunnel:
+
+```bash
+ngrok http http://127.0.0.1:5000 --traffic-policy-file ~/ngrok-policy.yml
+```
+
+8. Open the generated HTTPS forwarding URL and authenticate.
+
+### Deployment Troubleshooting
+
+The initial ngrok connection returned HTTP 403 with an Apple AirTunes server header. Explicitly forwarding traffic to `127.0.0.1:5000` instead of the default localhost target resolved the issue.
+
+### Verification Results
+
+- Local Flask health check: HTTP 200.
+- Authenticated remote health check: HTTP 200.
+- Unauthenticated dashboard request: HTTP 401.
+- Database connectivity: successful.
+- Asset registration: successful.
+- Vulnerability creation, retrieval, updating and deletion: successful.
+- Severity and status filtering: successful.
+- Record persistence after browser refresh: verified.
+
+### Security and Deployment Limitations
+
+- Ngrok credentials and authentication tokens must never be committed to GitHub.
+- PostgreSQL remains locally hosted and is not directly exposed to the internet.
+- The local machine, Flask application, PostgreSQL database and ngrok tunnel must remain operational for remote access.
+- Only fictional training data should be used.
+- This configuration is intended for educational demonstrations, not production use.
+- Permanent AWS EC2 deployment will be configured during future coursework.
+- Stop the ngrok tunnel when remote access is no longer required.

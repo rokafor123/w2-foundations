@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vulnerability Management Tracker</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div>
+        <p class="eyebrow">Security Operations</p>
+        <h1>Vulnerability Management Tracker</h1>
+      </div>
+      <div class="topbar-actions">
+        <div id="health-indicator" class="health-badge health-checking" role="status" aria-live="polite">
+          <span class="health-dot" aria-hidden="true"></span>
+          <span id="health-text">Checking DB...</span>
+        </div>
+        <button type="button" id="refresh-all-btn" class="btn btn-secondary">Refresh</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div id="notification" class="notification hidden" role="alert" aria-live="polite">
+      <span id="notification-text"></span>
+      <button type="button" id="notification-close" class="notification-close" aria-label="Dismiss notification">&times;</button>
+    </div>
+
+    <section class="summary-grid" aria-label="Summary metrics">
+      <article class="summary-card">
+        <span class="summary-label">Total Assets</span>
+        <strong id="stat-assets" class="summary-value">--</strong>
+      </article>
+      <article class="summary-card">
+        <span class="summary-label">Total Vulnerabilities</span>
+        <strong id="stat-vulns" class="summary-value">--</strong>
+      </article>
+      <article class="summary-card">
+        <span class="summary-label">Open / In Progress</span>
+        <strong id="stat-active" class="summary-value summary-warning">--</strong>
+      </article>
+      <article class="summary-card">
+        <span class="summary-label">Critical / High</span>
+        <strong id="stat-high-crit" class="summary-value summary-danger">--</strong>
+      </article>
+      <article class="summary-card">
+        <span class="summary-label">Remediated</span>
+        <strong id="stat-remediated" class="summary-value summary-success">--</strong>
+      </article>
+    </section>
+
+    <section class="panel" aria-labelledby="vuln-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="vuln-heading">Vulnerabilities</h2>
+          <p id="vuln-count-label" class="muted">Loading records...</p>
+        </div>
+        <div class="filters">
+          <label class="filter-field">
+            <span>Severity</span>
+            <select id="filter-severity" aria-label="Filter by severity">
+              <option value="">All severities</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </label>
+          <label class="filter-field">
+            <span>Status</span>
+            <select id="filter-status" aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option value="open">Open</option>
+              <option value="in_progress">In Progress</option>
+              <option value="remediated">Remediated</option>
+              <option value="accepted_risk">Accepted Risk</option>
+            </select>
+          </label>
+          <button type="button" id="clear-filters-btn" class="btn btn-secondary">Clear</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Vulnerability</th>
+              <th>Asset</th>
+              <th>Severity</th>
+              <th>Status</th>
+              <th>Remediation Notes</th>
+              <th>Updated</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="vuln-table-body">
+            <tr>
+              <td colspan="8" class="empty-cell">Loading vulnerabilities...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="workspace-grid">
+      <article class="panel" aria-labelledby="vuln-form-heading">
+        <div class="panel-header">
+          <div>
+            <h2 id="vuln-form-heading">Log Vulnerability</h2>
+            <p id="vuln-form-subtitle" class="muted">Record a new finding against a registered asset.</p>
+          </div>
+          <button type="button" id="cancel-edit-btn" class="btn btn-secondary hidden">Cancel Edit</button>
+        </div>
+
+        <form id="vuln-form" class="form-grid" novalidate>
+          <input type="hidden" id="vuln-edit-id" value="">
+
+          <label class="form-field">
+            <span>Target Asset *</span>
+            <select id="vuln-asset-id" required>
+              <option value="">Select an asset...</option>
+            </select>
+          </label>
+
+          <label class="form-field">
+            <span>Title *</span>
+            <input type="text" id="vuln-title" maxlength="200" placeholder="e.g. Missing CSP header on login page" required>
+          </label>
+
+          <div class="form-row-two">
+            <label class="form-field">
+              <span>Severity *</span>
+              <select id="vuln-severity" required>
+                <option value="low">Low</option>
+                <option value="medium" selected>Medium</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+              </select>
+            </label>
+
+            <label class="form-field">
+              <span>Status *</span>
+              <select id="vuln-status" required>
+                <option value="open" selected>Open</option>
+                <option value="in_progress">In Progress</option>
+                <option value="remediated">Remediated</option>
+                <option value="accepted_risk">Accepted Risk</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="form-field">
+            <span>Description *</span>
+            <textarea id="vuln-description" rows="3" placeholder="Describe the vulnerability and affected behavior..." required></textarea>
+          </label>
+
+          <label class="form-field">
+            <span>Remediation Notes</span>
+            <textarea id="vuln-notes" rows="2" placeholder="Optional mitigation steps or ticket reference..."></textarea>
+          </label>
+
+          <div class="form-actions">
+            <button type="submit" id="vuln-submit-btn" class="btn btn-primary">Create Vulnerability</button>
+          </div>
+        </form>
+      </article>
+
+      <article class="panel" aria-labelledby="asset-form-heading">
+        <div class="panel-header">
+          <div>
+            <h2 id="asset-form-heading">Register Asset</h2>
+            <p class="muted">Add a new system or service to the inventory.</p>
+          </div>
+        </div>
+
+        <form id="asset-form" class="form-grid" novalidate>
+          <label class="form-field">
+            <span>Asset Name *</span>
+            <input type="text" id="asset-name" maxlength="120" placeholder="e.g. demo-payments-worker" required>
+          </label>
+
+          <div class="form-row-two">
+            <label class="form-field">
+              <span>Asset Type *</span>
+              <input type="text" id="asset-type" maxlength="60" placeholder="e.g. web_app, api, database" required>
+            </label>
+
+            <label class="form-field">
+              <span>Environment *</span>
+              <input type="text" id="asset-environment" maxlength="40" placeholder="e.g. staging, development" required>
+            </label>
+          </div>
+
+          <label class="form-field">
+            <span>Owner Team *</span>
+            <input type="text" id="asset-owner" maxlength="100" placeholder="e.g. Platform Engineering" required>
+          </label>
+
+          <div class="form-actions">
+            <button type="submit" id="asset-submit-btn" class="btn btn-primary">Register Asset</button>
+          </div>
+        </form>
+      </article>
+    </section>
+
+    <section class="panel" aria-labelledby="asset-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="asset-heading">Asset Inventory</h2>
+          <p id="asset-count-label" class="muted">Loading assets...</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Type</th>
+              <th>Environment</th>
+              <th>Owner Team</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody id="asset-table-body">
+            <tr>
+              <td colspan="6" class="empty-cell">Loading assets...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="delete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-card">
+      <h3 id="delete-modal-title">Confirm Vulnerability Deletion</h3>
+      <p id="delete-modal-message" class="muted">Are you sure you want to delete this vulnerability?</p>
+      <div class="modal-actions">
+        <button type="button" id="delete-cancel-btn" class="btn btn-secondary">Cancel</button>
+        <button type="button" id="delete-confirm-btn" class="btn btn-danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>
