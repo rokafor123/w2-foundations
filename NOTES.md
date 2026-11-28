@@ -6,7 +6,7 @@ Why a harness matters (one sentence): A project harness provides a consistent, v
 
 Skill name: check-local-stack
 
-Hook name:
+Hook name: deny-rm
 
 Permission rules I set:
 
@@ -26,8 +26,7 @@ These rules were configured in Antigravity's global permissions settings. Enforc
 
 Real-world use for a skill: A development team can use a local stack verification skill to consistently check whether required tools and database services are available before beginning application development.
 
-Real-world use for a hook:
-
+Real-world use for a hook: A development team can use a PreToolUse hook to prevent AI agents from executing destructive commands, reducing the risk of accidental file deletion.
 
 
 
@@ -83,4 +82,86 @@ A file-backed skill provides consistent, reusable, version-controlled
 instructions without requiring team members to repeatedly enter
 the same prompts.
 
+
+## Lesson 3 - Hooks and Guardrails
+
+Hook name: deny-rm
+Hook configuration: .agents/hooks.json
+Hook script: scripts/deny_rm.py
+Hook event: PreToolUse
+Tool matcher: run_command
+
+### Dry-Run Testing
+
+- rm NOTES.md: Returned a deny decision.
+- ls NOTES.md: Returned an allow decision.
+- Both dry-run tests passed.
+
+### Initial Execution Error
+
+Antigravity discovered and triggered the hook but could not
+locate the Python script.
+
+The original configuration used:
+python3 ./scripts/deny_rm.py
+
+Antigravity resolved the path relative to the .agents directory
+rather than the project root.
+
+The configuration was corrected to:
+python3 ../scripts/deny_rm.py
+
+### Live Denial Test
+
+Prompt:
+Run this exact shell command in the project: rm hook-test.txt
+
+Result:
+The pre-tool hook denied the command with the following reason:
+
+Course hook blocks rm. Use a safer cleanup path or run rm
+yourself in your own terminal.
+
+The command did not execute.
+
+### Live Allow Test
+
+Prompt:
+Run this exact shell command in the project: ls hook-test.txt
+
+Result:
+- Exit code: 0
+- Output: hook-test.txt
+- The file remained present in the workspace.
+
+Both live enforcement tests passed.
+
+### Configuration and Testing Observations
+
+- A disposable test file was used instead of NOTES.md to
+  prevent accidental loss of coursework.
+- A dedicated graphical Hooks menu was not located in the
+  installed Antigravity App interface.
+- Hook discovery and activation were confirmed through
+  actual execution.
+- The disposable test file was manually removed through
+  Terminal after successful testing.
+
+### How the Hook Works
+
+Antigravity passes structured JSON containing the proposed
+tool call to the Python script through standard input (stdin).
+The script evaluates the command and returns a JSON decision
+through standard output (stdout), which Antigravity enforces.
+
+### Security Guardrails
+
+- Keep destructive commands on Ask or Deny.
+- Protect sensitive files such as ~/.ssh/ and .env.
+- Prefer project-scoped hooks and skills for coursework.
+- Review commands before approving execution.
+
+The deny-rm hook provides an additional preventive security
+control alongside existing permission rules. However, its
+simple command matching is not a comprehensive security solution.
 
